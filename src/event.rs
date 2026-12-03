@@ -94,11 +94,24 @@ fn start_events(options: Arc<DaemonOptions>, config: ConfigMutex) -> Result<()> 
 }
 
 fn keep_alive(mut handle: JoinHandle<()>, options: Arc<DaemonOptions>, config: ConfigMutex) {
+    let mut failures: u32 = 0;
     loop {
         let _ = handle.join();
+        failures += 1;
 
         sleep(Duration::from_secs(2));
-        let _ = log("Event listener disconnected, restarting...".to_string(), Warn);
+        let _ = log(
+            "Event listener disconnected, restarting...".to_string(),
+            Warn,
+        );
+
+        if failures >= 3 {
+            let _ = log(
+                "Event listener failed 3 times, exiting for systemd restart.".to_string(),
+                Error,
+            );
+            std::process::exit(1);
+        }
 
         let config = config.clone();
         let options = options.clone();
